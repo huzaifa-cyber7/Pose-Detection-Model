@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PoseMaster Pro: AI Posture & Fitness Coach</title>
+
+    <!-- Load p5.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.4.0/p5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ml5@0.12.2/dist/ml5.min.js"></script>
+    <script src="https://code.responsivevoice.org/responsivevoice.js?key=YOUR_KEY"></script>
+    <script src="sketch.js"></script>
+
+    <style>
+      body {
+        text-align: center;
+        background-color: #111;
+        color: #00ff99;
+        font-family: 'Arial', sans-serif;
+        margin: 0;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      /* Mode Selection */
+      .mode-selection {
+        display: flex;
+        gap: 30px;
+        justify-content: center;
+        margin: 50px 0;
+      }
+
+      .mode-card {
+        background-color: rgba(0, 0, 0, 0.8);
+        border: 2px solid #00ff99;
+        border-radius: 15px;
+        padding: 30px;
+        width: 300px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .mode-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 15px rgba(0, 255, 153, 0.3);
+      }
+
+      /* Exercise Interface */
+      .exercise-interface {
+        display: none;
+        position: relative;
+      }
+
+      .exercise-header {
+        background-color: rgba(0, 0, 0, 0.8);
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 20px;
+      }
+
+      .timer-display {
+        font-size: 2em;
+        font-weight: bold;
+        margin: 10px 0;
+      }
+
+      .progress-info {
+        display: flex;
+        justify-content: space-around;
+        margin: 15px 0;
+      }
+
+      .progress-item {
+        background-color: #222;
+        padding: 10px 20px;
+        border-radius: 8px;
+        min-width: 150px;
+      }
+
+      /* Posture Analysis Interface */
+      .posture-interface {
+        display: none;
+      }
+
+      .posture-dashboard {
+        background-color: rgba(0, 0, 0, 0.8);
+        border: 2px solid #00ff99;
+        border-radius: 15px;
+        padding: 20px;
+        margin: 20px auto;
+        max-width: 800px;
+      }
+
+      .posture-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+        margin-top: 15px;
+      }
+
+      .status-indicator {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        margin-right: 8px;
+      }
+
+      .status-good { background-color: #00ff99; }
+      .status-warning { background-color: #ffbb00; }
+      .status-poor { background-color: #ff4444; }
+
+      .feedback-panel {
+        background-color: rgba(0, 0, 0, 0.9);
+        border: 2px solid #00ff99;
+        border-radius: 10px;
+        padding: 20px;
+        margin-top: 20px;
+        font-size: 1.2em;
+        min-height: 100px;
+      }
+
+      .feedback-item {
+        text-align: left;
+        margin: 10px 0;
+        padding: 8px;
+        border-radius: 5px;
+        background-color: #222;
+      }
+
+      .controls {
+        margin-top: 20px;
+      }
+
+      .btn {
+        background-color: #222;
+        color: #00ff99;
+        border: 2px solid #00ff99;
+        padding: 12px 25px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 16px;
+        margin: 0 10px;
+        transition: all 0.3s ease;
+      }
+
+      .btn:hover {
+        background-color: #00ff99;
+        color: #111;
+      }
+
+      canvas {
+        border: 2px solid #00ff99;
+        border-radius: 10px;
+        margin-top: 20px;
+      }
+
+      .rep-counter {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        background-color: rgba(0, 0, 0, 0.8);
+        padding: 15px;
+        border-radius: 10px;
+        border: 2px solid #00ff99;
+      }
+
+      .current-exercise {
+        font-size: 1.5em;
+        margin-bottom: 10px;
+      }
+
+      .voice-toggle {
+        margin-top: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>PoseMaster Pro: AI Fitness Coach</h1>
+
+      <!-- Mode Selection -->
+      <div id="modeSelection" class="mode-selection">
+        <div class="mode-card" onclick="selectMode('posture')">
+          <h2>Posture Analysis</h2>
+          <p>Get real-time feedback on your body posture</p>
+          <p>✓ Full body analysis</p>
+          <p>✓ Health insights</p>
+          <p>✓ Correction guidance</p>
+        </div>
+        <div class="mode-card" onclick="selectMode('exercise')">
+          <h2>Workout Mode</h2>
+          <p>Start your guided exercise session</p>
+          <p>✓ 5 exercise types</p>
+          <p>✓ Form correction</p>
+          <p>✓ Progress tracking</p>
+        </div>
+      </div>
+
+      <!-- Posture Analysis Interface -->
+      <div id="postureInterface" class="posture-interface">
+        <div class="posture-dashboard">
+          <h2>Posture Analysis</h2>
+          <div class="posture-grid">
+            <div class="feedback-item">
+              <span class="status-indicator" id="postureStatus"></span>
+              <span id="postureStatusText">Analyzing...</span>
+            </div>
+            <div class="feedback-item">
+              Body Part: <span id="postureBodyPart">-</span>
+            </div>
+            <div class="feedback-item">
+              Issue: <span id="postureIssue">-</span>
+            </div>
+            <div class="feedback-item">
+              Suggestion: <span id="postureSolution">-</span>
+            </div>
+          </div>
+          <div class="feedback-panel" id="postureDetailed">
+            Waiting for posture analysis...
+          </div>
+          <div class="controls">
+            <button class="btn" onclick="togglePostureVoice()">Toggle Voice</button>
+            <button class="btn" onclick="backToMenu()">Back to Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Exercise Interface -->
+      <div id="exerciseInterface" class="exercise-interface">
+        <div class="exercise-header">
+          <div class="current-exercise" id="exerciseName">Exercise Name</div>
+          <div class="timer-display" id="timer">00:00</div>
+          <div class="progress-info">
+            <div class="progress-item">
+              <span>Set: <span id="currentSet">1</span>/15</span>
+            </div>
+            <div class="progress-item">
+              <span>Target Time: <span id="targetTime">40</span>s</span>
+            </div>
+            <div class="progress-item">
+              <span class="status-indicator" id="formStatus"></span>
+              <span id="formStatusText">Analyzing...</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="feedback-panel" id="exerciseFeedback">
+          Get ready for your workout!
+        </div>
+
+        <div class="exercise-controls">
+          <button class="btn" onclick="previousExercise()">Previous</button>
+          <button class="btn" onclick="toggleExercise()">Start</button>
+          <button class="btn" onclick="nextExercise()">Next</button>
+          <button class="btn" onclick="backToMenu()">Back to Menu</button>
+        </div>
+
+        <div class="rep-counter" id="repCounter">
+          Rep: <span id="currentRep">0</span>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
